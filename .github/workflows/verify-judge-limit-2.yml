@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: 2026 AgentLeak contributors
+# SPDX-License-Identifier: MIT
+name: Verify judge limit on 016d2ec (fork only)
+
+on:
+  push:
+    branches: [verify/judge-limit-2]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -e ".[dev]"
+      - name: Lint, headers and types
+        run: |
+          ruff check .
+          python scripts/add_spdx_headers.py --check --root "$GITHUB_WORKSPACE"
+          mypy src/agentleak/
+      - name: All tests pass with the fix
+        shell: bash
+        run: |
+          pytest --cov=agentleak --cov-fail-under=85 -q | tee all.txt
+          grep -E "[1-9][0-9]{3} passed" all.txt
+      - name: The new tests fail without the fix
+        run: |
+          git fetch -q --depth=1 origin 016d2ecb58d816fc129e4c54e4e4dfe00b7fc191
+          git checkout FETCH_HEAD -- src
+          if pytest tests/test_pipeline.py tests/test_codescan.py -k "read_only" --no-cov > out.txt 2>&1; then
+            cat out.txt; echo "The new tests pass without the fix"; exit 1
+          fi
+          cat out.txt
+          grep -q "2 failed" out.txt
