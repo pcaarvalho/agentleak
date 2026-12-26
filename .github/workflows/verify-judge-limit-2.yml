@@ -30,7 +30,7 @@ jobs:
       - name: All tests pass with the fix
         shell: bash
         run: |
-          pytest --cov=agentleak --cov-fail-under=85 -q | tee all.txt
+          pytest --cov=agentleak --cov-fail-under=85 | tee all.txt
           grep -E "[1-9][0-9]{3} passed" all.txt
       - name: The new tests fail without the fix
         run: |
